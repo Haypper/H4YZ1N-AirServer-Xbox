@@ -25,8 +25,10 @@ Controla o Edge do Xbox One S pelo Safari do iPhone 14, tipo AirServer. Sem GitH
 Cola na barra de endereço do Edge do Xbox (precisa digitar `javascript:` na mão, o Edge apaga ao colar):
 
 ```js
-javascript:(function(){fetch('https://raw.githubusercontent.com/Haypper/H4YZ1N-AirServer-Xbox/main/H4YZ1N-AirServer-Xbox.user.js').then(r=>r.text()).then(t=>{var s=document.createElement('script');s.textContent=t;document.documentElement.appendChild(s);});})();
+javascript:(function(){localStorage.setItem('h4yz1n_airserver_on',Date.now());if(location.hash.indexOf('h4yz1n-airserver-on')===-1)location.hash='h4yz1n-airserver-on';fetch('https://raw.githubusercontent.com/Haypper/H4YZ1N-AirServer-Xbox/main/H4YZ1N-AirServer-Xbox.user.js').then(r=>r.text()).then(t=>{var s=document.createElement('script');s.textContent=t;document.documentElement.appendChild(s);});})();
 ```
+
+> Pra ficar aberto em TODAS as páginas, instala o userscript uma vez no Tampermonkey do Edge do Xbox. Aí o loader só ativa, e o script roda sozinho em cada página nova. Quando fechar o navegador por mais de 2 minutos, ele desliga sozinho até tu executar o loader outra vez. Sem Tampermonkey, o loader só vale pra página atual — é trava de segurança do navegador, nenhum javascript: sobrevive à troca de página sozinho.
 
 Repo: https://github.com/Haypper/H4YZ1N-AirServer-Xbox
 
