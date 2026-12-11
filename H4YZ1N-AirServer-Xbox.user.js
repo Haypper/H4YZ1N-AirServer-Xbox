@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         H4YZ1N AirServer Xbox — Receptor
 // @namespace    H4YZ1N
-// @version      2.0.0
+// @version      2.1.0
 // @description  Receptor no Edge do Xbox One S: cada aba aberta conecta no iPhone 14 e recebe comandos. Controla TODAS as abas abertas, não só a atual. Via PeerJS, sem servidor próprio.
 // @author       H4YZ1N
 // @match        *://*/*
@@ -29,9 +29,10 @@
     return e;
   }
   var box = el('div', '', 'position:fixed;left:12px;top:12px;z-index:999999;background:rgba(10,14,10,.92);color:#eafff3;border:1px solid #00ff8c;border-radius:10px;padding:8px 10px;font:12px system-ui;max-width:340px');
-  box.innerHTML = '<b style="color:#00ff8c">📡 H4YZ1N AIRSERVER XBOX v2</b><br><span id="h4-air-status">ligando… aba: ' + TAB_ID + '</span><br><span style="opacity:.7">' + location.href + '</span>';
+  box.innerHTML = '<b style="color:#00ff8c">📡 H4YZ1N AIRSERVER XBOX v2.1</b><br><span id="h4-air-status">ligando… aba: ' + TAB_ID + '</span><br><span style="opacity:.7">' + location.href + '</span><br><button id="h4-reconnect" style="margin-top:6px;background:#00ff8c;color:#000;border:0;border-radius:8px;padding:6px 10px;cursor:pointer">🔄 Reconectar</button>';
   function setStatus(t) { var s = box.querySelector('#h4-air-status'); if (s) s.textContent = t; }
   if (document.body) document.body.appendChild(box);
+  box.querySelector('#h4-reconnect').onclick = reconnect;
 
   function info() { return { tab: TAB_ID, url: location.href, title: document.title }; }
   function run(cmd) {
@@ -57,7 +58,14 @@
   }
 
   var conn = null;
+  var peerRef = null;
+  function reconnect() {
+    setStatus('reconectando no iPhone…');
+    try { if (conn) conn.close(); } catch (e) {}
+    if (peerRef) connect(peerRef);
+  }
   function connect(peer) {
+    peerRef = peer;
     conn = peer.connect(IPHONE_ID, { reliable: true });
     conn.on('open', function () {
       setStatus('conectado ao iPhone • aba: ' + TAB_ID);
