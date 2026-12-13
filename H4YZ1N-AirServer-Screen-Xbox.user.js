@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         H4YZ1N AirServer Screen Xbox
 // @namespace    https://github.com/Haypper/H4YZ1N-AirServer-Xbox
-// @version      1.1.0
+// @version      1.2.0
 // @description  Receptor de tela no Edge do Xbox: recebe video/foto do iPhone (AirConnect) via PeerJS e mostra em tela cheia.
 // @author       H4YZ1N
 // @match        *://*/*
@@ -23,6 +23,8 @@
     '<div style="display:flex;gap:8px;align-items:center;padding:10px;background:#0a0a12">' +
     '<b style="flex:1">📺 H4YZ1N AIRSERVER SCREEN — <span id="h4s-status">ligando…</span></b>' +
     '<button id="h4s-reconnect" style="background:#063;color:#fff;border:0;padding:10px 14px;border-radius:8px">🔄 Reconectar</button>' +
+    '<span id="h4s-orient" style="color:#8ff"></span>' +
+    '<button id="h4s-rotate" style="background:#123;color:#fff;border:0;padding:10px 14px;border-radius:8px">🔄 Girar</button>' +
     '<button id="h4s-full" style="background:#123;color:#fff;border:0;padding:10px 14px;border-radius:8px">⛶ Tela cheia</button>' +
     '<button id="h4s-close" style="background:#600;color:#fff;border:0;padding:10px 14px;border-radius:8px">✕ Fechar</button></div>' +
     '<div style="flex:1;position:relative;background:#000">' +
@@ -95,6 +97,25 @@
     window.__h4yz1n_screen_loaded = false;
     box.remove();
   };
+
+  var rotation = 0;
+  function applyOrientation() {
+    var landscape = window.innerWidth >= window.innerHeight;
+    var el = box.querySelector('#h4s-orient');
+    if (el) el.textContent = landscape ? '📐 Horizontal ' + window.innerWidth + 'x' + window.innerHeight : '📐 Vertical ' + window.innerWidth + 'x' + window.innerHeight;
+    [video, img].forEach(function (m) {
+      m.style.objectFit = 'contain';
+      m.style.transform = 'rotate(' + rotation + 'deg)';
+      if (rotation === 90 || rotation === 270) { m.style.width = '100vh'; m.style.height = '100vw'; m.style.left = '50%'; m.style.top = '50%'; m.style.translate = '-50% -50%'; }
+      else { m.style.width = '100%'; m.style.height = '100%'; m.style.left = '0'; m.style.top = '0'; m.style.translate = '0 0'; }
+    });
+  }
+  window.addEventListener('resize', applyOrientation);
+  window.addEventListener('orientationchange', function () { setTimeout(applyOrientation, 300); });
+  if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', applyOrientation);
+  video.addEventListener('loadedmetadata', applyOrientation);
+  box.querySelector('#h4s-rotate').onclick = function () { rotation = (rotation + 90) % 360; applyOrientation(); };
+  applyOrientation();
 
   start();
 })();
