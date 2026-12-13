@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         H4YZ1N AirConnect iPhone
 // @namespace    https://github.com/Haypper/H4YZ1N-AirServer-Xbox
-// @version      1.3.0
+// @version      1.4.0
 // @description  Envia camera, video, foto ou tela (se o navegador permitir) do iPhone para o Edge do Xbox via PeerJS.
 // @author       H4YZ1N
 // @match        *://*/*
@@ -16,11 +16,20 @@
   var RECEIVER_ID = 'h4yz1n-xbox-screen';
   var peer = null, call = null, conn = null, stream = null, facing = 'environment';
   var PRESETS = {
-    qualidade: { label:'Qualidade maxima', w:1920, h:1080, fps:30, bitrate:8000000 },
-    equilibrado: { label:'Equilibrado', w:1280, h:720, fps:30, bitrate:4000000 },
-    rapida: { label:'Resposta rapida', w:854, h:480, fps:60, bitrate:2500000 }
+    qualidade: { label:'Qualidade maxima', w:1920, h:1080, fps:30, bitrate:12000000, hint:'detail' },
+    equilibrado: { label:'Equilibrado', w:1280, h:720, fps:30, bitrate:5000000, hint:'detail' },
+    rapida: { label:'Resposta rapida', w:854, h:480, fps:60, bitrate:3000000, hint:'motion' }
   };
   var preset = PRESETS.qualidade;
+  // iPhone em pe: pede a resolucao em pe tambem, senao o Safari entrega menor e o Xbox estica (pixela).
+  function dims() {
+    var portrait = window.innerHeight > window.innerWidth;
+    return portrait ? { w: preset.h, h: preset.w } : { w: preset.w, h: preset.h };
+  }
+  function videoConstraints() {
+    var d = dims();
+    return { facingMode: facing, width: { ideal: d.w }, height: { ideal: d.h }, frameRate: { ideal: preset.fps, max: preset.fps } };
+  }
 
   var box = document.createElement('div');
   box.setAttribute('data-h4yz1n-airconnect', '1');
@@ -86,27 +95,42 @@
     preview.style.display = 'block';
     preview.play().catch(function () {});
     if (!peer) { status('ainda conectando, tenta de novo'); return; }
+    var vt = s.getVideoTracks()[0];
+    if (vt && 'contentHint' in vt) { try { vt.contentHint = preset.hint; } catch (e) {} }
     call = peer.call(RECEIVER_ID, s);
     status('enviando ' + label + ' pro Xbox');
     if (call) call.on('error', function () { status('erro ao enviar, reconecta'); });
-    setTimeout(applyEncoding, 800); setTimeout(applyEncoding, 2500);
+    applyEncoding(0);
   }
 
-  function applyEncoding() {
-    try {
-      var pc = call && call.peerConnection; if (!pc) return;
-      pc.getSenders().forEach(function (sender) {
-        if (!sender.track || sender.track.kind !== 'video') return;
-        var params = sender.getParameters();
-        if (!params.encodings || !params.encodings.length) params.encodings = [{}];
-        params.encodings[0].maxBitrate = preset.bitrate;
-        params.encodings[0].maxFramerate = preset.fps;
-        params.encodings[0].scaleResolutionDownBy = 1;
-        params.degradationPreference = 'maintain-resolution';
-        sender.setParameters(params).catch(function () {});
-      });
-      status('preset ' + preset.label + ' ' + preset.w + 'x' + preset.h + ' ' + Math.round(preset.bitrate/1000000) + ' Mbps');
-    } catch (e) {}
+  // Aplica e CONFERE: repete ate o sender aceitar de verdade (antes falhava em silencio).
+  function applyEncoding(tries) {
+    var pc = call && call.peerConnection;
+    if (!pc) { if (tries < 10) setTimeout(function () { applyEncoding(tries + 1); }, 700); return; }
+    var sender = null;
+    pc.getSenders().forEach(function (sd) { if (sd.track && sd.track.kind === 'video') sender = sd; });
+    if (!sender) { if (tries < 10) setTimeout(function () { applyEncoding(tries + 1); }, 700); return; }
+    var params;
+    try { params = sender.getParameters(); } catch (e) { return; }
+    if (!params.encodings || !params.encodings.length) params.encodings = [{}];
+    params.encodings[0].maxBitrate = preset.bitrate;
+    params.encodings[0].maxFramerate = preset.fps;
+    params.encodings[0].scaleResolutionDownBy = 1;
+    try { params.degradationPreference = preset.hint === 'motion' ? 'maintain-framerate' : 'maintain-resolution'; } catch (e) {}
+    sender.setParameters(params).then(function () {
+      var real = sender.getParameters().encodings[0] || {};
+      var track = sender.track, st = track && track.getSettings ? track.getSettings() : {};
+      status('preset ' + preset.label + ' | camera ' + (st.width || '?') + 'x' + (st.height || '?') +
+        ' | teto ' + Math.round((real.maxBitrate || preset.bitrate) / 1000000) + ' Mbps');
+    }).catch(function () {
+      // Safari antigo rejeita campo extra: tenta so o bitrate.
+      var p2 = sender.getParameters();
+      if (!p2.encodings || !p2.encodings.length) p2.encodings = [{}];
+      p2.encodings[0].maxBitrate = preset.bitrate;
+      sender.setParameters(p2).then(function () {
+        status('preset ' + preset.label + ' | teto ' + Math.round(preset.bitrate / 1000000) + ' Mbps');
+      }).catch(function () { if (tries < 10) setTimeout(function () { applyEncoding(tries + 1); }, 700); });
+    });
   }
 
   function stopStream(notify) {
@@ -128,10 +152,10 @@
 
   function shareCamera() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { status('câmera não liberada aqui'); return; }
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width:{ideal:preset.w}, height:{ideal:preset.h}, frameRate:{ideal:preset.fps, max:preset.fps} }, audio: true })
+    navigator.mediaDevices.getUserMedia({ video: videoConstraints(), audio: true })
       .then(function (s) { sendStream(s, 'câmera'); })
       .catch(function () {
-        navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width:{ideal:preset.w}, height:{ideal:preset.h}, frameRate:{ideal:preset.fps, max:preset.fps} }, audio: false })
+        navigator.mediaDevices.getUserMedia({ video: videoConstraints(), audio: false })
           .then(function (s) { sendStream(s, 'câmera sem áudio'); })
           .catch(function () { status('permissão de câmera negada'); });
       });
@@ -160,7 +184,16 @@
 
   box.addEventListener('click', function (ev) {
     var pr = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-p');
-    if (pr && PRESETS[pr]) { preset = PRESETS[pr]; applyEncoding(); status('preset '+preset.label+', toca em Camera de novo pra aplicar a resolucao'); return; }
+    if (pr && PRESETS[pr]) {
+      preset = PRESETS[pr];
+      var vt = stream && stream.getVideoTracks()[0];
+      if (vt && vt.applyConstraints) {
+        if ('contentHint' in vt) { try { vt.contentHint = preset.hint; } catch (e) {} }
+        vt.applyConstraints(videoConstraints()).then(function () { applyEncoding(0); })
+          .catch(function () { applyEncoding(0); status('preset ' + preset.label + ', toca em Câmera de novo pra trocar a resolução'); });
+      } else { applyEncoding(0); status('preset ' + preset.label + ' pronto'); }
+      return;
+    }
     var a = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-a');
     if (!a) return;
     if (a === 'screen') shareScreen();

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         H4YZ1N AirServer Screen Xbox
 // @namespace    https://github.com/Haypper/H4YZ1N-AirServer-Xbox
-// @version      1.3.0
+// @version      1.4.0
 // @description  Receptor de tela no Edge do Xbox: recebe video/foto do iPhone (AirConnect) via PeerJS e mostra em tela cheia.
 // @author       H4YZ1N
 // @match        *://*/*
@@ -24,6 +24,7 @@
     '<b style="flex:1">📺 H4YZ1N AIRSERVER SCREEN — <span id="h4s-status">ligando…</span></b>' +
     '<button id="h4s-reconnect" style="background:#063;color:#fff;border:0;padding:10px 14px;border-radius:8px">🔄 Reconectar</button>' +
     '<span id="h4s-orient" style="color:#8ff"></span>' +
+    '<span id="h4s-stats" style="color:#ff8"></span>' +
     '<button id="h4s-rotate" style="background:#123;color:#fff;border:0;padding:10px 14px;border-radius:8px">🔄 Girar</button>' +
     '<button id="h4s-full" style="background:#123;color:#fff;border:0;padding:10px 14px;border-radius:8px">⛶ Tela cheia</button>' +
     '<button id="h4s-close" style="background:#600;color:#fff;border:0;padding:10px 14px;border-radius:8px">✕ Fechar</button></div>' +
@@ -65,7 +66,8 @@
           video.srcObject = stream;
           video.play().catch(function () {});
         });
-        c.on('close', function () { status('iPhone desconectou'); wait.style.display = 'flex'; });
+        startStats(c);
+        c.on('close', function () { status('iPhone desconectou'); wait.style.display = 'flex'; stopStats(); });
         c.on('error', function () { status('erro na chamada'); });
       });
       peer.on('connection', function (conn) {
@@ -85,6 +87,27 @@
         if (e && e.type === 'unavailable-id') status('ID já em uso, fecha a outra aba e reconecta');
       });
     });
+  }
+
+  // HUD real: resolucao/fps/Mbps que CHEGAM no Xbox. Se aqui ta baixo, o problema e envio/rede, nao a TV.
+  var statsTimer = null, lastBytes = 0, lastAt = 0;
+  function stopStats() { if (statsTimer) { clearInterval(statsTimer); statsTimer = null; } var el = box.querySelector('#h4s-stats'); if (el) el.textContent = ''; }
+  function startStats(c) {
+    stopStats(); lastBytes = 0; lastAt = 0;
+    statsTimer = setInterval(function () {
+      var pc = c && c.peerConnection; if (!pc || !pc.getStats) return;
+      pc.getStats().then(function (report) {
+        report.forEach(function (r) {
+          if (r.type !== 'inbound-rtp' || r.kind !== 'video') return;
+          var now = r.timestamp, mbps = '';
+          if (lastAt && now > lastAt) mbps = ' | ' + (((r.bytesReceived - lastBytes) * 8) / ((now - lastAt) / 1000) / 1000000).toFixed(1) + ' Mbps';
+          lastBytes = r.bytesReceived; lastAt = now;
+          var el = box.querySelector('#h4s-stats');
+          if (el) el.textContent = '📡 chegando ' + (r.frameWidth || video.videoWidth || '?') + 'x' + (r.frameHeight || video.videoHeight || '?') +
+            ' ' + Math.round(r.framesPerSecond || 0) + 'fps' + mbps + ' | perda ' + (r.packetsLost || 0);
+        });
+      }).catch(function () {});
+    }, 1000);
   }
 
   box.querySelector('#h4s-reconnect').onclick = start;
