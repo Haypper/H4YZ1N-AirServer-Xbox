@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         H4YZ1N AirConnect iPhone
 // @namespace    https://github.com/Haypper/H4YZ1N-AirServer-Xbox
-// @version      1.4.0
+// @version      1.5.0
 // @description  Envia camera, video, foto ou tela (se o navegador permitir) do iPhone para o Edge do Xbox via PeerJS.
 // @author       H4YZ1N
 // @match        *://*/*
@@ -18,7 +18,7 @@
   var PRESETS = {
     qualidade: { label:'Qualidade maxima', w:1920, h:1080, fps:30, bitrate:12000000, hint:'detail' },
     equilibrado: { label:'Equilibrado', w:1280, h:720, fps:30, bitrate:5000000, hint:'detail' },
-    rapida: { label:'Resposta rapida', w:854, h:480, fps:60, bitrate:3000000, hint:'motion' }
+    rapida: { label:'Resposta rapida', w:1280, h:720, fps:60, bitrate:6000000, hint:'motion' }
   };
   var preset = PRESETS.qualidade;
   // iPhone em pe: pede a resolucao em pe tambem, senao o Safari entrega menor e o Xbox estica (pixela).
@@ -72,7 +72,7 @@
     loadPeer(function () {
       if (peer) { try { peer.destroy(); } catch (e) {} }
       status('conectando no Xbox…');
-      peer = new Peer(undefined, {config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}});
+      peer = new Peer(undefined, {config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}],bundlePolicy:'max-bundle',rtcpMuxPolicy:'require'}});
       peer.on('open', function () {
         var tries = 0;
         (function tryConn() {
@@ -110,6 +110,12 @@
     var sender = null;
     pc.getSenders().forEach(function (sd) { if (sd.track && sd.track.kind === 'video') sender = sd; });
     if (!sender) { if (tries < 10) setTimeout(function () { applyEncoding(tries + 1); }, 700); return; }
+    try { pc.getTransceivers().forEach(function (tr) {
+      if (tr.sender === sender && tr.setCodecPreferences && window.RTCRtpReceiver && RTCRtpReceiver.getCapabilities) {
+        var caps = RTCRtpReceiver.getCapabilities('video');
+        if (caps && caps.codecs) { var h = caps.codecs.filter(function (c) { return /h264/i.test(c.mimeType); }); var o = caps.codecs.filter(function (c) { return !/h264/i.test(c.mimeType); }); if (h.length) tr.setCodecPreferences(h.concat(o)); }
+      }
+    }); } catch (e) {}
     var params;
     try { params = sender.getParameters(); } catch (e) { return; }
     if (!params.encodings || !params.encodings.length) params.encodings = [{}];
