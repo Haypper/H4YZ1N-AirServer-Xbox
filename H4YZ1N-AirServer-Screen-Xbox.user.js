@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         H4YZ1N AirServer Screen Xbox
 // @namespace    https://github.com/Haypper/H4YZ1N-AirServer-Xbox
-// @version      1.2.0
+// @version      1.3.0
 // @description  Receptor de tela no Edge do Xbox: recebe video/foto do iPhone (AirConnect) via PeerJS e mostra em tela cheia.
 // @author       H4YZ1N
 // @match        *://*/*
@@ -28,7 +28,7 @@
     '<button id="h4s-full" style="background:#123;color:#fff;border:0;padding:10px 14px;border-radius:8px">⛶ Tela cheia</button>' +
     '<button id="h4s-close" style="background:#600;color:#fff;border:0;padding:10px 14px;border-radius:8px">✕ Fechar</button></div>' +
     '<div style="flex:1;position:relative;background:#000">' +
-    '<video id="h4s-video" autoplay playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000"></video>' +
+    '<video id="h4s-video" autoplay playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;image-rendering:auto;transform:translateZ(0)"></video>' +
     '<img id="h4s-img" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none">' +
     '<div id="h4s-wait" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#8ff;font-size:22px;text-align:center;padding:20px">Esperando o iPhone conectar…<br>ID: ' + RECEIVER_ID + '</div></div>';
   document.documentElement.appendChild(box);

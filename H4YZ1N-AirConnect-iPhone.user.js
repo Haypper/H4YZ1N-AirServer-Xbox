@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         H4YZ1N AirConnect iPhone
 // @namespace    https://github.com/Haypper/H4YZ1N-AirServer-Xbox
-// @version      1.1.0
+// @version      1.3.0
 // @description  Envia camera, video, foto ou tela (se o navegador permitir) do iPhone para o Edge do Xbox via PeerJS.
 // @author       H4YZ1N
 // @match        *://*/*
@@ -15,6 +15,12 @@
 
   var RECEIVER_ID = 'h4yz1n-xbox-screen';
   var peer = null, call = null, conn = null, stream = null, facing = 'environment';
+  var PRESETS = {
+    qualidade: { label:'Qualidade maxima', w:1920, h:1080, fps:30, bitrate:8000000 },
+    equilibrado: { label:'Equilibrado', w:1280, h:720, fps:30, bitrate:4000000 },
+    rapida: { label:'Resposta rapida', w:854, h:480, fps:60, bitrate:2500000 }
+  };
+  var preset = PRESETS.qualidade;
 
   var box = document.createElement('div');
   box.setAttribute('data-h4yz1n-airconnect', '1');
@@ -31,6 +37,9 @@
     '<button data-a="video" style="background:#123;color:#fff;border:0;padding:14px;border-radius:10px">🎬 Vídeo da galeria</button>' +
     '<button data-a="photo" style="background:#123;color:#fff;border:0;padding:14px;border-radius:10px">🖼️ Foto da galeria</button>' +
     '<button data-a="stop" style="background:#600;color:#fff;border:0;padding:14px;border-radius:10px">⏹️ Parar</button>' +
+    '<button data-p="qualidade" style="background:#063;color:#fff;border:0;padding:12px;border-radius:10px">💎 Qualidade</button>' +
+    '<button data-p="equilibrado" style="background:#123;color:#fff;border:0;padding:12px;border-radius:10px">⚖️ Equilibrado</button>' +
+    '<button data-p="rapida" style="background:#123;color:#fff;border:0;padding:12px;border-radius:10px;grid-column:1/3">⚡ Resposta rápida</button>' +
     '<button data-a="reconnect" style="background:#306;color:#fff;border:0;padding:14px;border-radius:10px;grid-column:1/3">🔄 Reconectar no Xbox</button>' +
     '</div>' +
     '<input id="h4a-file-video" type="file" accept="video/*" style="display:none">' +
@@ -80,6 +89,24 @@
     call = peer.call(RECEIVER_ID, s);
     status('enviando ' + label + ' pro Xbox');
     if (call) call.on('error', function () { status('erro ao enviar, reconecta'); });
+    setTimeout(applyEncoding, 800); setTimeout(applyEncoding, 2500);
+  }
+
+  function applyEncoding() {
+    try {
+      var pc = call && call.peerConnection; if (!pc) return;
+      pc.getSenders().forEach(function (sender) {
+        if (!sender.track || sender.track.kind !== 'video') return;
+        var params = sender.getParameters();
+        if (!params.encodings || !params.encodings.length) params.encodings = [{}];
+        params.encodings[0].maxBitrate = preset.bitrate;
+        params.encodings[0].maxFramerate = preset.fps;
+        params.encodings[0].scaleResolutionDownBy = 1;
+        params.degradationPreference = 'maintain-resolution';
+        sender.setParameters(params).catch(function () {});
+      });
+      status('preset ' + preset.label + ' ' + preset.w + 'x' + preset.h + ' ' + Math.round(preset.bitrate/1000000) + ' Mbps');
+    } catch (e) {}
   }
 
   function stopStream(notify) {
@@ -101,10 +128,10 @@
 
   function shareCamera() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { status('câmera não liberada aqui'); return; }
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: facing }, audio: true })
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width:{ideal:preset.w}, height:{ideal:preset.h}, frameRate:{ideal:preset.fps, max:preset.fps} }, audio: true })
       .then(function (s) { sendStream(s, 'câmera'); })
       .catch(function () {
-        navigator.mediaDevices.getUserMedia({ video: { facingMode: facing }, audio: false })
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width:{ideal:preset.w}, height:{ideal:preset.h}, frameRate:{ideal:preset.fps, max:preset.fps} }, audio: false })
           .then(function (s) { sendStream(s, 'câmera sem áudio'); })
           .catch(function () { status('permissão de câmera negada'); });
       });
@@ -132,6 +159,8 @@
   };
 
   box.addEventListener('click', function (ev) {
+    var pr = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-p');
+    if (pr && PRESETS[pr]) { preset = PRESETS[pr]; applyEncoding(); status('preset '+preset.label+', toca em Camera de novo pra aplicar a resolucao'); return; }
     var a = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-a');
     if (!a) return;
     if (a === 'screen') shareScreen();
