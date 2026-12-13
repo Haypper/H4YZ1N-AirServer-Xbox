@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         H4YZ1N AirServer Screen Xbox
 // @namespace    https://github.com/Haypper/H4YZ1N-AirServer-Xbox
-// @version      1.0.0
+// @version      1.1.0
 // @description  Receptor de tela no Edge do Xbox: recebe video/foto do iPhone (AirConnect) via PeerJS e mostra em tela cheia.
 // @author       H4YZ1N
 // @match        *://*/*
@@ -42,7 +42,7 @@
     var s = document.createElement('script');
     s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
     s.onload = cb;
-    s.onerror = function () { status('erro ao carregar PeerJS, sem internet?'); };
+    s.onerror = function () { var s2=document.createElement('script'); s2.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'; s2.onload=cb; s2.onerror=function(){status('erro ao carregar PeerJS, sem internet?');}; document.documentElement.appendChild(s2); };
     document.documentElement.appendChild(s);
   }
 
@@ -50,7 +50,7 @@
     loadPeer(function () {
       if (peer) { try { peer.destroy(); } catch (e) {} }
       status('ligando…');
-      peer = new Peer(RECEIVER_ID);
+      peer = new Peer(RECEIVER_ID, {config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}});
       peer.on('open', function () { status('online, esperando iPhone'); });
       peer.on('call', function (c) {
         call = c;
